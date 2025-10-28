@@ -36,11 +36,11 @@ npm install                    # install dependencies
 Backend .env Configuration
 Edit the .env file with your own credentials:
 PORT=5000
-MONGO_URI=mongodb://localhost:27017/mern_canteen
+MONGO_URI=mongodb://localhost:xxxxx/xxxx_xxx
 JWT_SECRET=your_jwt_secret          # Replace with a strong secret
 RAZORPAY_KEY_ID=rzp_test_XXXXXXXXXXXX   # Replace with your Razorpay key
 RAZORPAY_KEY_SECRET=XXXXXXXXXXXX        # Replace with your Razorpay secret
-FRONTEND_URL=http://localhost:5173
+FRONTEND_URL=http://localhost:xxxx
 
 
 Run Backend Server
@@ -56,7 +56,7 @@ npm install
 Run Frontend Server
 npm run dev
 
-Frontend will be available at: http://localhost:5173
+Frontend will be available at: http://localhost:xxxx
 
 4️⃣ Seeding Database (Optional)
 
