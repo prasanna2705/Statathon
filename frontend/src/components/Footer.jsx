@@ -72,6 +72,9 @@ export default function Footer() {
             <Link to="/" className="footer-link">Home</Link>
             <Link to="/dashboard" className="footer-link">Dashboard</Link>
             <Link to="/profile" className="footer-link">My Profile</Link>
+            <Link to="/about" className="footer-link">About Us</Link>
+            <Link to="/faq" className="footer-link">FAQs</Link>
+            <Link to="/feedback" className="footer-link">Feedback</Link>
             <Link to="/login" className="footer-link">Login / Sign Up</Link>
           </div>
 

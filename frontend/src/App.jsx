@@ -9,6 +9,9 @@ import Home from './pages/Home';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Profile from './pages/Profile';
+import About from './pages/About';
+import FAQ from './pages/FAQ';
+import Feedback from './pages/Feedback';
 import Chatbot from './components/Chatbot';
 
 function ScrollToTop() {
@@ -22,6 +25,9 @@ const PAGE_TITLES = {
   '/login':     'Login — AromaOfEmotions',
   '/dashboard': 'Dashboard — AromaOfEmotions',
   '/profile':   'My Profile — AromaOfEmotions',
+  '/about':     'About Us — AromaOfEmotions',
+  '/faq':       'FAQs — AromaOfEmotions',
+  '/feedback':  'Feedback — AromaOfEmotions',
 };
 
 function PageTitle() {
@@ -87,6 +93,9 @@ export default function App() {
               <Route path="/login"     element={<Login />} />
               <Route path="/dashboard" element={<RequireAuth><Dashboard /></RequireAuth>} />
               <Route path="/profile"   element={<RequireAuth><Profile /></RequireAuth>} />
+              <Route path="/about"     element={<About />} />
+              <Route path="/faq"       element={<FAQ />} />
+              <Route path="/feedback"  element={<Feedback />} />
               <Route path="*"          element={<NotFound />} />
             </Routes>
           </main>
