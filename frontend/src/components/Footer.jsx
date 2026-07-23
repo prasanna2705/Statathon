@@ -27,10 +27,18 @@ export default function Footer() {
 
   useEffect(() => {
     if (location.hash) {
-      const el = document.getElementById(location.hash.slice(1));
-      if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+      const id = location.hash.slice(1);
+      const attempt = (tries = 0) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (tries < 10) {
+          setTimeout(() => attempt(tries + 1), 150);
+        }
+      };
+      setTimeout(() => attempt(), 100);
     }
-  }, [location]);
+  }, [location.hash]);
 
   return (
     <footer className="site-footer">
@@ -62,19 +70,18 @@ export default function Footer() {
           <div className="footer-col">
             <h4 className="footer-col-title">Quick Links</h4>
             <Link to="/" className="footer-link">Home</Link>
-            <Link to="/about" className="footer-link">About</Link>
-            <Link to="/contact" className="footer-link">Contact</Link>
-            <Link to="/faq" className="footer-link">FAQ</Link>
-            <Link to="/feedback" className="footer-link">Feedback</Link>
+            <Link to="/dashboard" className="footer-link">Dashboard</Link>
+            <Link to="/profile" className="footer-link">My Profile</Link>
+            <Link to="/login" className="footer-link">Login / Sign Up</Link>
           </div>
 
-          {/* Services — navigate to home sections */}
+          {/* Services */}
           <div className="footer-col">
             <h4 className="footer-col-title">Services</h4>
-            <Link to="/" className="footer-link">Fresh Meals</Link>
-            <Link to="/" className="footer-link">Meal Plans</Link>
+            <Link to="/dashboard#menu" className="footer-link">Fresh Meals</Link>
+            <Link to="/dashboard#meal-plans" className="footer-link">Meal Plans</Link>
             <Link to="/dashboard#my-orders" className="footer-link">Online Ordering</Link>
-            <Link to="/faq" className="footer-link">Help & Support</Link>
+            <Link to="/#help-support" className="footer-link">Help & Support</Link>
           </div>
 
           {/* Contact */}

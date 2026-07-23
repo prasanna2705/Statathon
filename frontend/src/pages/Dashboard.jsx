@@ -204,7 +204,7 @@ const subscribe = async (planId) => {
       {error && <p className="error-text">{error}</p>}
 
       {/* Menu Section */}
-      <h2 className="section-title">Menu</h2>
+      <h2 className="section-title" id="menu">Menu</h2>
       {loading.menu ? (
         <SkeletonGrid count={4} />
       ) : menu.length === 0 ? (
@@ -218,7 +218,7 @@ const subscribe = async (planId) => {
       )}
 
       {/* Plans Section */}
-      <h2 className="section-title">Meal Plans</h2>
+      <h2 className="section-title" id="meal-plans">Meal Plans</h2>
       {loading.plans ? (
         <SkeletonGrid count={3} />
       ) : plans.length === 0 ? (
