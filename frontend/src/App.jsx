@@ -12,6 +12,7 @@ import Profile from './pages/Profile';
 import About from './pages/About';
 import FAQ from './pages/FAQ';
 import Feedback from './pages/Feedback';
+import Contact from './pages/Contact';
 import Chatbot from './components/Chatbot';
 
 function ScrollToTop() {
@@ -28,6 +29,7 @@ const PAGE_TITLES = {
   '/about':     'About Us — AromaOfEmotions',
   '/faq':       'FAQs — AromaOfEmotions',
   '/feedback':  'Feedback — AromaOfEmotions',
+  '/contact':   'Contact — AromaOfEmotions',
 };
 
 function PageTitle() {
@@ -96,6 +98,7 @@ export default function App() {
               <Route path="/about"     element={<About />} />
               <Route path="/faq"       element={<FAQ />} />
               <Route path="/feedback"  element={<Feedback />} />
+              <Route path="/contact"   element={<Contact />} />
               <Route path="*"          element={<NotFound />} />
             </Routes>
           </main>
