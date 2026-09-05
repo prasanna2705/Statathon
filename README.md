@@ -1,5 +1,5 @@
 
-# 🍴 Canteen Management System
+# 🍴 Meal Plan Portal
 
 A full-stack **MERN application** for college canteen management, including authentication, role-based access, payments via Razorpay, and a modern admin dashboard.
 
