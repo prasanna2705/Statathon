@@ -1,243 +1,113 @@
-import React, { useEffect, useState, useContext } from "react";
-import API from "../api";
+import React, { useContext } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AuthContext } from "../AuthContext";
 import "./Home.css";
+
+const FEATURES = [
+  { icon: "🍽️", title: "Fresh Daily Menu",     desc: "Breakfast, lunch, snacks & beverages crafted fresh every day." },
+  { icon: "💳", title: "Meal Plans",            desc: "Subscribe to weekly or monthly plans and never skip a meal." },
+  { icon: "⚡", title: "Instant Ordering",      desc: "Order in seconds with secure Razorpay payments." },
+  { icon: "📦", title: "Order Tracking",        desc: "Track every order from placed to delivered in real time." },
+  { icon: "🔒", title: "Secure Payments",       desc: "UPI, cards, wallets — all transactions are encrypted." },
+  { icon: "📊", title: "Smart Dashboard",       desc: "View your orders, subscriptions and history in one place." },
+];
+
+const STATS = [
+  { num: "500+", label: "Daily Orders" },
+  { num: "50+",  label: "Menu Items" },
+  { num: "4.9★", label: "Rating" },
+  { num: "200+", label: "Students" },
+];
+
+const HELP_ITEMS = [
+  { icon: "❓", title: "How to Order",       desc: "Login → Browse Menu → Click Order → Pay via Razorpay. Done in seconds!" },
+  { icon: "💳", title: "Payment Issues",     desc: "We accept UPI, cards, net banking & wallets. All payments are secured by Razorpay." },
+  { icon: "↩️", title: "Refunds & Cancels",  desc: "Cancel within 15 mins of placing. Meal plan refunds available within 7 days if unused." },
+  { icon: "📦", title: "Order Tracking",     desc: "Check your order status anytime from the Dashboard → My Orders section." },
+];
 
 export default function Home() {
   const { user } = useContext(AuthContext);
   const navigate = useNavigate();
 
-  const [menu, setMenu] = useState([]);
-  const [plans, setPlans] = useState([]);
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState({ menu: true, plans: true, orders: true });
-  const [processingPlan, setProcessingPlan] = useState(null);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    const fetchData = async () => {
-      setError("");
-      try {
-        const [menuRes, plansRes, ordersRes] = await Promise.all([
-          API.get("/menu"),
-          API.get("/plans"),
-          user ? API.get("/orders/my") : Promise.resolve({ data: [] }),
-        ]);
-
-        setMenu(menuRes.data || []);
-        setPlans(plansRes.data || []);
-        setOrders(ordersRes.data || []);
-      } catch (err) {
-        console.error("Fetch Error:", err);
-        setError("Failed to load data. Please try again.");
-      } finally {
-        setLoading({ menu: false, plans: false, orders: false });
-      }
-    };
-    fetchData();
-  }, [user]);
-
-  const getImageURL = (path) => {
-  if (!path) return "/default-image.png"; // fallback
-  const baseURL = import.meta.env.VITE_API_URL || "http://localhost:5000"; // backend URL
-  // If path is absolute (starts with http) return it as is
-  if (path.startsWith("http")) return path;
-  // Otherwise, prepend backend URL
-  return `${baseURL}${path.startsWith("/") ? "" : "/"}${path}`;
-};
-
-
-  // Place Order
-  const placeOrder = async (menuItemId) => {
-    if (!user) {
-      navigate("/login");
-      return;
-    }
-
-    try {
-      const menuItem = menu.find((m) => m._id === menuItemId);
-      if (!menuItem) throw new Error("Menu item not found");
-
-      const items = [{ name: menuItem.name, quantity: 1, price: menuItem.price }];
-      const totalAmount = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-
-      const { data } = await API.post("/orders", {
-        items,
-        totalAmount,
-        paymentStatus: "pending",
-      });
-
-      setOrders((prev) => [...prev, data]);
-      alert("Order placed successfully!");
-    } catch (err) {
-      console.error("Order Error:", err);
-      alert(err.response?.data?.message || err.message || "Error placing order");
-    }
-  };
-
-  // Subscribe to a Plan
-  const subscribe = async (planId) => {
-    if (!user) {
-      navigate("/login");
-      return;
-    }
-
-    try {
-      setProcessingPlan(planId);
-
-      const plan = plans.find((p) => p._id === planId);
-      if (!plan) throw new Error("Plan not found");
-
-      const { data } = await API.post("/payments/create-order", {
-        planId,
-        userId: user._id,
-      });
-
-      if (data.success) {
-        alert(`Successfully subscribed to ${plan.name}!`);
-      } else {
-        throw new Error(data.message || "Subscription failed");
-      }
-    } catch (err) {
-      console.error("Subscription error:", err);
-      alert(err.response?.data?.message || err.message || "Subscription failed. Try again.");
-    } finally {
-      setProcessingPlan(null);
-    }
-  };
-
-
-
-  const Card = ({ children }) => <div className="card">{children}</div>;
-
-  const MenuCard = ({ item }) => (
-    <Card>
-      <img
-        src={getImageURL(item.image)}
-        alt={item.name}
-        className="card-img"
-        onError={(e) => (e.target.src = "/default-image.png")}
-      />
-      <div className="card-content">
-        <h5>{item.name}</h5>
-        <p>{item.category}</p>
-        <p className="price">₹{item.price}</p>
-        {user && (
-          <button className="btn" onClick={() => placeOrder(item._id)}>
-            Order
-          </button>
-        )}
-      </div>
-    </Card>
-  );
-
-  const PlanCard = ({ plan }) => (
-    <Card>
-      <img
-        src={getImageURL(plan.image)}
-        alt={plan.name}
-        className="card-img"
-        onError={(e) => (e.target.src = "/default-image.png")}
-      />
-      <div className="card-content">
-        <h5>{plan.name}</h5>
-        <p className="price">₹{plan.price}</p>
-        <p className="duration">{plan.duration} days</p>
-        {user ? (
-          <button
-            onClick={() => subscribe(plan._id)}
-            disabled={processingPlan === plan._id}
-            className="btn"
-          >
-            {processingPlan === plan._id ? "Processing..." : "Subscribe"}
-          </button>
-        ) : (
-          <Link to="/login" className="btn">
-            Login to Subscribe
-          </Link>
-        )}
-      </div>
-    </Card>
-  );
-
   return (
-    <div>
-      {/* Hero Banner */}
+    <div className="home-page">
+      {/* Hero */}
       <div className="hero-banner">
         <div className="hero-overlay">
           <div className="hero-content">
             <h1 className="hero-title">Welcome to AromaOfEmotions</h1>
             <p className="hero-subtitle">
-              Experience fresh meals, quick orders, and seamless subscriptions — all in one place.
-              Stay energized and enjoy delicious food crafted with care every day!
+              Fresh campus meals, flexible meal plans, and seamless ordering — all in one place.
             </p>
-            {!user && (
-              <Link to="/login" className="hero-btn">
-                Get Started Today
-              </Link>
+            {user ? (
+              <button className="hero-btn" onClick={() => navigate("/dashboard")}>
+                Go to Dashboard →
+              </button>
+            ) : (
+              <Link to="/login" className="hero-btn">Get Started →</Link>
             )}
           </div>
         </div>
       </div>
-      
+
+      {/* Stats bar */}
+      <div className="stats-bar">
+        {STATS.map((s) => (
+          <div key={s.label} className="stat-item">
+            <span className="stat-num">{s.num}</span>
+            <span className="stat-label">{s.label}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Features */}
       <div className="container">
-        <h1 className="section-title">🍴 Our Menu</h1>
-      {error && <p className="error-text">{error}</p>}
-      {loading.menu ? (
-        <p className="loading-text">Loading menu...</p>
-      ) : menu.length ? (
-        <div className="grid">
-          {menu.map((item) => (
-            <MenuCard key={item._id} item={item} />
+        <h2 className="section-title" id="features">Everything you need</h2>
+        <div className="features-grid">
+          {FEATURES.map((f) => (
+            <div key={f.title} className="feature-card">
+              <div className="feature-icon">{f.icon}</div>
+              <h3 className="feature-title">{f.title}</h3>
+              <p className="feature-desc">{f.desc}</p>
+            </div>
           ))}
         </div>
-      ) : (
-        <p>No menu items available.</p>
-      )}
 
-      <h2 className="section-subtitle">💳 Subscription Plans</h2>
-      {loading.plans ? (
-        <p className="loading-text">Loading plans...</p>
-      ) : plans.length ? (
-        <div className="grid">
-          {plans.map((plan) => (
-            <PlanCard key={plan._id} plan={plan} />
-          ))}
+        {/* CTA */}
+        {!user && (
+          <div className="home-cta">
+            <h2>Ready to order?</h2>
+            <p>Login to browse the menu, subscribe to meal plans and track your orders.</p>
+            <Link to="/login" className="hero-btn" style={{ display: "inline-block" }}>Login / Sign Up</Link>
+          </div>
+        )}
+
+        {/* Help & Support */}
+        <div id="help-support" style={{ marginTop: "4rem" }}>
+          <h2 className="section-title">Help &amp; Support</h2>
+          <div className="features-grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
+            {HELP_ITEMS.map((h) => (
+              <div key={h.title} className="feature-card">
+                <div className="feature-icon">{h.icon}</div>
+                <h3 className="feature-title">{h.title}</h3>
+                <p className="feature-desc">{h.desc}</p>
+              </div>
+            ))}
+          </div>
+          <div style={{
+            marginTop: "2rem", background: "var(--bg-card)", border: "1px solid var(--border)",
+            borderRadius: "1rem", padding: "1.75rem", boxShadow: "var(--shadow-card)",
+          }}>
+            <h3 style={{ fontWeight: 700, fontSize: "1rem", color: "var(--text-primary)", marginBottom: "1rem" }}>📬 Get in Touch</h3>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
+              <a href="mailto:info@aromaofemotions.com" style={{ color: "var(--accent)", fontSize: "0.9rem" }}>✉️ info@aromaofemotions.com</a>
+              <a href="tel:+919876543210" style={{ color: "var(--accent)", fontSize: "0.9rem" }}>📞 +91 98765 43210</a>
+              <span style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>📍 Campus Block A, Ground Floor</span>
+              <span style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>🕒 Mon–Fri: 7:00 AM – 8:00 PM</span>
+            </div>
+          </div>
         </div>
-      ) : (
-        <p>No subscription plans available.</p>
-      )}
-
-      {user && (
-        <>
-          <h2 className="section-title">🛒 My Orders</h2>
-          {loading.orders ? (
-            <p className="loading-text">Loading orders...</p>
-          ) : orders.length ? (
-            <ul className="orders-list">
-              {orders.map((order) => (
-                <li key={order._id} className="flex flex-col gap-1">
-                  <span>
-                    <strong>Order ID:</strong> {order._id}
-                  </span>
-                  {order.items.map((item, idx) => (
-                    <span key={idx}>
-                      {item.name} x {item.quantity} - ₹{item.price * item.quantity}
-                    </span>
-                  ))}
-                  <span>
-                    <strong>Status:</strong> {order.status} - <strong>Total:</strong> ₹
-                    {order.totalAmount}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>No orders yet.</p>
-          )}
-        </>
-      )}
       </div>
     </div>
   );

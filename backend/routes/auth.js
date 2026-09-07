@@ -42,6 +42,7 @@ router.post('/signup', async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        subscription: user.subscription,
       },
       token,
     });
@@ -75,11 +76,29 @@ router.post('/login', async (req, res) => {
         name: user.name,
         email: user.email,
         role: user.role,
+        subscription: user.subscription,
       },
       token,
     });
   } catch (err) {
     console.error('Login error:', err);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
+// ✅ Update profile name
+router.put('/profile', async (req, res) => {
+  try {
+    const token = req.header('Authorization')?.replace('Bearer ', '');
+    if (!token) return res.status(401).json({ message: 'No token' });
+    const decoded = jwt.verify(token, JWT_SECRET);
+    const user = await User.findByIdAndUpdate(
+      decoded.id,
+      { name: req.body.name },
+      { new: true, select: '-password' }
+    );
+    res.json({ name: user.name });
+  } catch (err) {
     res.status(500).json({ message: 'Server error' });
   }
 });

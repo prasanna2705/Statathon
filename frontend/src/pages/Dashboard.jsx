@@ -4,11 +4,42 @@ import AdminDashboard from "./AdminDashboard";
 import MenuCard from "../components/MenuCard";
 import PlanCard from "../components/PlanCard";
 import API from "../api";
+import toast from "react-hot-toast";
 import "./Dashboard.css";
 
-const Loading = ({ message = "Loading..." }) => (
-  <p className="loading-text">{message}</p>
+const SkeletonCard = () => (
+  <div className="skeleton-card">
+    <div className="skeleton-img" />
+    <div className="skeleton-body">
+      <div className="skeleton-line short" />
+      <div className="skeleton-line medium" />
+      <div className="skeleton-line short" />
+      <div className="skeleton-line btn-line" />
+    </div>
+  </div>
 );
+
+const SkeletonGrid = ({ count = 3 }) => (
+  <div className="skeleton-grid">
+    {Array.from({ length: count }).map((_, i) => <SkeletonCard key={i} />)}
+  </div>
+);
+
+const EmptyState = ({ icon, message }) => (
+  <div className="empty-state">
+    <div className="empty-state-icon">{icon}</div>
+    <p>{message}</p>
+  </div>
+);
+
+const statusClass = (status = "") => {
+  const s = status.toLowerCase();
+  if (s === "pending") return "status-badge status-pending";
+  if (s === "confirmed") return "status-badge status-confirmed";
+  if (s === "delivered") return "status-badge status-delivered";
+  if (s === "cancelled") return "status-badge status-cancelled";
+  return "status-badge status-default";
+};
 
 function StudentDashboard({ user, logout }) {
   const [menu, setMenu] = useState([]);
@@ -16,6 +47,8 @@ function StudentDashboard({ user, logout }) {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState({ menu: true, plans: true, orders: true });
   const [processingPlan, setProcessingPlan] = useState(null);
+  const [subscribedPlanId, setSubscribedPlanId] = useState(null);
+  const [orderedItems, setOrderedItems] = useState(new Set());
   const [error, setError] = useState("");
 
   // Fetch menu, plans, and orders
@@ -34,6 +67,11 @@ function StudentDashboard({ user, logout }) {
         setMenu(menuRes.data || []);
         setPlans(plansRes.data || []);
         setOrders(ordersRes.data || []);
+        // Set active subscription from user object
+        if (user.subscription) {
+          const subId = user.subscription?._id || user.subscription;
+          setSubscribedPlanId(subId?.toString());
+        }
       } catch (err) {
         console.error("Fetch Error:", err);
         setError("Failed to load data. Please try again.");
@@ -47,7 +85,7 @@ function StudentDashboard({ user, logout }) {
 
   // Place an order
   const placeOrder = async (menuItemId) => {
-    if (!user) return alert("User not logged in. Please login first.");
+    if (!user) return toast.error("Please login first.");
 
     try {
       const menuItem = menu.find((m) => m._id === menuItemId);
@@ -56,17 +94,39 @@ function StudentDashboard({ user, logout }) {
       const items = [{ name: menuItem.name, quantity: 1, price: menuItem.price }];
       const totalAmount = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-      const { data } = await API.post("/orders", {
+      // Create Razorpay order
+      const { data: orderData } = await API.post("/payments/create-food-order", {
         items,
         totalAmount,
-        paymentStatus: "pending",
       });
 
-      setOrders((prev) => [...prev, data]);
-      alert("Order placed successfully!");
+      // Import Razorpay utility
+      const { initiateFoodPayment } = await import("../utils/razorpay");
+
+      // Initiate payment
+      await initiateFoodPayment(
+        orderData,
+        user,
+        async (paymentResponse) => {
+          // Payment successful, verify and create order
+          try {
+            const { data } = await API.post("/payments/verify-food-payment", paymentResponse);
+            setOrders((prev) => [...prev, data.order]);
+            setOrderedItems((prev) => new Set([...prev, menuItemId]));
+            toast.success("🎉 Payment successful! Order placed.");
+          } catch (err) {
+            console.error("Payment verification error:", err);
+            toast.error("Payment verification failed. Please contact support.");
+          }
+        },
+        (error) => {
+          console.error("Payment failed:", error);
+          toast.error(error || "Payment failed. Please try again.");
+        }
+      );
     } catch (err) {
       console.error("Order Error:", err);
-      alert(err.response?.data?.message || err.message || "Error placing order");
+      toast.error(err.response?.data?.message || err.message || "Error placing order");
     }
   };
 
@@ -74,31 +134,47 @@ function StudentDashboard({ user, logout }) {
 // Subscribe to a plan
 const subscribe = async (planId) => {
   if (!user || !user._id) {
-    return alert("User not logged in. Please login to subscribe.");
+    return toast.error("Please login to subscribe.");
   }
 
   try {
     setProcessingPlan(planId);
 
-    // Find the plan object
     const plan = plans.find((p) => p._id === planId);
     if (!plan) throw new Error("Plan not found");
 
-    // Make request to backend to subscribe
-    const { data } = await API.post("/payments/create-order", {
-      planId: plan._id,
-      userId: user._id,
-    });
+    // Create Razorpay order
+    const { data: orderData } = await API.post("/payments/create-plan-order", { planId: plan._id });
 
-    if (data.success) {
-      alert(`Successfully subscribed to ${plan.name}!`);
-    } else {
-      throw new Error(data.message || "Subscription failed");
-    }
+    const { initiatePlanPayment } = await import("../utils/razorpay");
+
+    await initiatePlanPayment(
+      orderData,
+      user,
+      async (paymentResponse) => {
+        try {
+          const { data } = await API.post("/payments/verify-plan-payment", {
+            ...paymentResponse,
+            planId: plan._id,
+          });
+          setSubscribedPlanId(planId?.toString());
+          toast.success(`🎉 Successfully subscribed to ${plan.name}!`);
+        } catch (err) {
+          console.error("Payment verification error:", err);
+          toast.error("Payment verification failed. Please contact support.");
+        } finally {
+          setProcessingPlan(null);
+        }
+      },
+      (error) => {
+        console.error("Payment failed:", error);
+        toast.error(error || "Payment failed. Please try again.");
+        setProcessingPlan(null);
+      }
+    );
   } catch (err) {
     console.error("Subscription error:", err);
-    alert(err.response?.data?.message || err.message || "Subscription failed. Try again.");
-  } finally {
+    toast.error(err.response?.data?.message || err.message || "Subscription failed. Try again.");
     setProcessingPlan(null);
   }
 };
@@ -128,25 +204,25 @@ const subscribe = async (planId) => {
       {error && <p className="error-text">{error}</p>}
 
       {/* Menu Section */}
-      <h2 className="section-title">Menu</h2>
+      <h2 className="section-title" id="menu">Menu</h2>
       {loading.menu ? (
-        <Loading />
+        <SkeletonGrid count={4} />
       ) : menu.length === 0 ? (
-        <p>No menu items available.</p>
+        <EmptyState icon="🍽️" message="No menu items available right now." />
       ) : (
         <div className="grid">
           {menu.map((item) => (
-            <MenuCard key={item._id} item={item} onOrder={() => placeOrder(item._id)} />
+            <MenuCard key={item._id} item={item} onOrder={() => placeOrder(item._id)} ordered={orderedItems.has(item._id)} />
           ))}
         </div>
       )}
 
       {/* Plans Section */}
-      <h2 className="section-title">Plans</h2>
+      <h2 className="section-title" id="meal-plans">Meal Plans</h2>
       {loading.plans ? (
-        <Loading />
+        <SkeletonGrid count={3} />
       ) : plans.length === 0 ? (
-        <p>No plans available.</p>
+        <EmptyState icon="📋" message="No meal plans available right now." />
       ) : (
         <div className="grid">
           {plans.map((plan) => (
@@ -155,30 +231,32 @@ const subscribe = async (planId) => {
               plan={plan}
               onSubscribe={() => subscribe(plan._id)}
               processing={processingPlan === plan._id}
+              subscribed={subscribedPlanId === plan._id?.toString()}
             />
           ))}
         </div>
       )}
 
       {/* Orders Section */}
-      <h2 className="section-title">My Orders</h2>
+      <h2 className="section-title" id="my-orders">My Orders</h2>
       {loading.orders ? (
-        <Loading />
+        <SkeletonGrid count={2} />
       ) : orders.length === 0 ? (
-        <p>No orders yet.</p>
+        <EmptyState icon="🧾" message="You haven't placed any orders yet." />
       ) : (
         <ul className="orders-list">
           {orders.map((order) => (
             <li key={order._id}>
-              <strong>Order ID:</strong> {order._id}
-              <br />
-              {order.items.map((i, idx) => (
-                <span key={idx}>
-                  {i.name} x {i.quantity} - ₹{i.price * i.quantity}
-                  <br />
-                </span>
-              ))}
-              <strong>Status:</strong> {order.status} - <strong>Total:</strong> ₹{order.totalAmount}
+              <div className="order-meta">
+                <span className="order-id">#{order._id}</span>
+                <div className="order-items">
+                  {order.items.map((i, idx) => (
+                    <span key={idx}>{i.name} × {i.quantity}{idx < order.items.length - 1 ? ", " : ""}</span>
+                  ))}
+                </div>
+                <span className={statusClass(order.status)}>{order.status}</span>
+              </div>
+              <span className="order-total">₹{order.totalAmount}</span>
             </li>
           ))}
         </ul>
@@ -190,7 +268,12 @@ const subscribe = async (planId) => {
 export default function Dashboard() {
   const { user, logout } = useContext(AuthContext);
 
-  if (user === null) return <p className="loading-text">Loading user...</p>;
+  if (user === null) return (
+    <div className="empty-state" style={{ minHeight: "100vh" }}>
+      <div className="empty-state-icon">⏳</div>
+      <p>Loading your dashboard...</p>
+    </div>
+  );
 
   return user.role?.toLowerCase() === "admin" ? (
     <AdminDashboard />
